@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from 'convex/react'
 import { useState } from 'react'
+import { CALL_RINGTONES, getCallRingtoneSettings, playCallRingtone, saveCallRingtoneSettings } from '@/lib/call-ringtones'
 import { api } from '../../../convex/_generated/api'
 import { useI18n } from '@/lib/i18n'
 import { notificationsSupported } from '@/lib/notifications'
@@ -21,6 +22,8 @@ export function NotificationsSetting() {
   const sendTest = useMutation(api.push.sendTestToMe)
   const [msg, setMsg] = useState<string | null>(null)
   const [inApp, setInApp] = useState(inAppAlertsEnabled)
+  const [ringTone, setRingTone] = useState(() => getCallRingtoneSettings().tone)
+  const [ringVolume, setRingVolume] = useState(() => getCallRingtoneSettings().volume)
 
   const browserSupported = pushSupported()
   const pushAvailable = !!config?.enabled && config.webReady && browserSupported
@@ -102,6 +105,42 @@ export function NotificationsSetting() {
         />
         {lang === 'ar' ? 'صوت واهتزاز عند وصول رسالة والتطبيق مفتوح' : 'Sound and vibration for new messages while the app is open'}
       </label>
+      <div className="rounded-xl border border-border bg-muted/40 p-3 space-y-3">
+        <div>
+          <p className="text-sm font-semibold">{ar ? 'نغمة المكالمات' : 'Call ringtone'}</p>
+          <p className="text-xs text-muted-foreground">{ar ? 'اختر نغمتك واستمع إليها قبل الحفظ. تعمل المعاينة والرنة عندما يكون التطبيق مفتوحاً.' : 'Choose and preview a ringtone. Preview and in-app ringing work while the app is open.'}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <select aria-label={ar ? 'نغمة المكالمات' : 'Call ringtone'} value={ringTone} onChange={(e) => {
+            const next = e.target.value
+            setRingTone(next)
+            saveCallRingtoneSettings({ tone: next, volume: ringVolume })
+          }} className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm">
+            {CALL_RINGTONES.map((tone) => <option key={tone.id} value={tone.id}>{ar ? tone.ar : tone.en}</option>)}
+          </select>
+          <button type="button" onClick={() => {
+            const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+            if (!Ctor) return
+            const audio = new Ctor()
+            void audio.resume().then(() => {
+              playCallRingtone(audio, ringTone, ringVolume)
+              window.setTimeout(() => { void audio.close().catch(() => undefined) }, 1800)
+            }).catch(() => { void audio.close().catch(() => undefined) })
+          }} className="rounded-full border border-border px-3 py-2 text-xs font-medium">
+            {ar ? 'معاينة' : 'Preview'}
+          </button>
+        </div>
+        <label className="block space-y-1 text-xs">
+          <span>{ar ? 'مستوى صوت الرنين' : 'Ringtone volume'}: {Math.round(ringVolume * 100)}%</span>
+          <input type="range" min="0.2" max="1" step="0.05" value={ringVolume} onChange={(e) => {
+            const next = Number(e.target.value)
+            setRingVolume(next)
+            saveCallRingtoneSettings({ tone: ringTone, volume: next })
+          }} className="w-full accent-primary" />
+        </label>
+        <p className="text-[11px] text-muted-foreground">{ar ? 'تنبيه: هذا يضبط الرنين داخل التطبيق المفتوح فقط؛ رنين الإشعار عند إغلاق التطبيق يتبع قناة إشعارات Android.' : 'Note: this controls in-app ringing only. Background notification sound is controlled by Android notification channels.'}</p>
+      </div>
+
       {pushAvailable && <p className="text-xs text-muted-foreground">{t('pushIosHint')}</p>}
 
       {pushAvailable && (

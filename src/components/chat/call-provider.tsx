@@ -22,6 +22,7 @@ import { api } from '../../../convex/_generated/api'
 import type { Id } from '../../../convex/_generated/dataModel'
 import { useI18n } from '@/lib/i18n'
 import { Avatar } from './ui-bits'
+import { getCallRingtoneSettings, playCallRingtone } from '@/lib/call-ringtones'
 
 type Mode = 'audio' | 'video'
 type ConnState = 'new' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected' | 'failed' | 'duplicate'
@@ -529,26 +530,17 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     let audio: AudioContext
     try { audio = new Ctor() } catch { return }
     const callee = role === 'callee'
+    const settings = getCallRingtoneSettings()
     void audio.resume().catch(() => undefined)
-    const beep = () => {
-      const osc = audio.createOscillator()
-      const gain = audio.createGain()
-      const now = audio.currentTime
-      osc.type = 'sine'
-      osc.frequency.value = callee ? 880 : 440
-      gain.gain.setValueAtTime(0.0001, now)
-      gain.gain.exponentialRampToValueAtTime(0.2, now + 0.05)
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.65)
-      osc.connect(gain)
-      gain.connect(audio.destination)
-      osc.start(now)
-      osc.stop(now + 0.7)
-      if (callee) navigator.vibrate?.([250, 150, 250])
+    const ring = () => {
+      playCallRingtone(audio, settings.tone, settings.volume)
+      if (callee) navigator.vibrate?.([350, 150, 350, 150, 650])
     }
-    beep()
-    const timer = window.setInterval(beep, 2500)
+    ring()
+    const timer = window.setInterval(ring, 2800)
     return () => {
       window.clearInterval(timer)
+      if (callee) navigator.vibrate?.(0)
       void audio.close().catch(() => undefined)
     }
   }, [role, isRinging])
