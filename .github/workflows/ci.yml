@@ -30,7 +30,7 @@ jobs:
         run: npm run build
 
   android:
-    name: Android release build (unsigned CI artifact)
+    name: Android debug build (installable test APK)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -47,12 +47,12 @@ jobs:
             platform-tools
       - name: Install Android platform
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
-      - name: Build unsigned release APK
-        run: bash ./gradlew --no-daemon assembleRelease
-      - name: Upload unsigned APK for diagnostics only
+      - name: Build installable debug APK
+        run: bash ./gradlew --no-daemon assembleDebug
+      - name: Upload debug test APK
         uses: actions/upload-artifact@v4
         with:
-          name: waytelgrm-1.0.10-unsigned-ci
-          path: app/build/outputs/apk/release/*.apk
+          name: waytelgrm-1.0.10-debug-test
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
