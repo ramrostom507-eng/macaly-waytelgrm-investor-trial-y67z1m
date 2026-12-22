@@ -479,8 +479,9 @@ describe("all six roles", () => {
     const rows = await Q(sup.client, api.admin.listUsers, { adminToken: sup.token })
     expect(rows.length).toBeGreaterThan(0)
     for (const r of rows) {
-      expect(Object.keys(r).sort()).toEqual(["createdAt", "id", "name", "phone", "status", "statusUntil"])
+      expect(Object.keys(r).sort()).toEqual(["createdAt", "id", "name", "ownerProtected", "phone", "status", "statusUntil"])
       expect(r.phone === null || r.phone.includes("•")).toBe(true)
+      expect(typeof r.ownerProtected).toBe("boolean")
     }
   })
 })
