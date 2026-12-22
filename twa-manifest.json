@@ -1,0 +1,27 @@
+{
+  "packageId": "com.waytelgrm.app",
+  "host": "y67z1mq7gcwixwddw49e2jww.macaly.app",
+  "name": "WAYTELGRM — واي تلغرم",
+  "launcherName": "WAYTELGRM",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#08B85A",
+  "themeColorDark": "#08B85A",
+  "navigationColor": "#F3F8F4",
+  "navigationColorDark": "#102016",
+  "backgroundColor": "#F3F8F4",
+  "startUrl": "/",
+  "iconUrl": "https://y67z1mq7gcwixwddw49e2jww.macaly.app/logo512.png?v=1.0.7",
+  "maskableIconUrl": "https://y67z1mq7gcwixwddw49e2jww.macaly.app/icon-maskable-512.png?v=1.0.7",
+  "webManifestUrl": "https://y67z1mq7gcwixwddw49e2jww.macaly.app/manifest.json",
+  "appVersionName": "1.0.10",
+  "appVersionCode": 11,
+  "enableNotifications": true,
+  "minSdkVersion": 24,
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "android/keystore/waytelgrm-upload.keystore",
+    "alias": "waytelgrm"
+  },
+  "fallbackType": "customtabs"
+}

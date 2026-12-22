@@ -1,0 +1,4 @@
+#Tue Dec 22 07:17:01 UTC 2026
+base.0=/home/user/proj_y67z1mq7gcwixwddw49e2jww/app/build/intermediates/dex/release/minifyReleaseWithR8/classes.dex
+renamed.0=classes.dex
+path.0=classes.dex

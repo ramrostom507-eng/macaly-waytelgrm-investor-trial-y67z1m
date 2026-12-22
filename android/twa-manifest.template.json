@@ -1,0 +1,22 @@
+{
+  "_comment": "Bubblewrap template. Use the original upload keystore at android/keystore/waytelgrm-upload.keystore (gitignored). Never commit the keystore or its passwords.",
+  "packageId": "com.waytelgrm.app",
+  "host": "y67z1mq7gcwixwddw49e2jww.macaly.app",
+  "name": "WAYTELGRM — واي تلغرم",
+  "launcherName": "WAYTELGRM",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#08B85A",
+  "backgroundColor": "#F3F8F4",
+  "startUrl": "/",
+  "iconUrl": "https://y67z1mq7gcwixwddw49e2jww.macaly.app/logo512.png",
+  "maskableIconUrl": "https://y67z1mq7gcwixwddw49e2jww.macaly.app/icon-maskable-512.png",
+  "webManifestUrl": "https://y67z1mq7gcwixwddw49e2jww.macaly.app/manifest.json",
+  "appVersionName": "1.0.10",
+  "appVersionCode": 11,
+  "enableNotifications": true,
+  "minSdkVersion": 24,
+  "targetSdkVersion": 36,
+  "signingKey": { "path": "android/keystore/waytelgrm-upload.keystore", "alias": "waytelgrm" },
+  "fallbackType": "customtabs"
+}

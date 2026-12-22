@@ -1,0 +1,14 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.waytelgrm.app",
+      "sha256_cert_fingerprints": [
+        "79:BE:47:6C:FB:69:30:5F:2E:E1:69:D1:2B:55:1D:26:94:79:16:89:CA:A2:71:CE:87:A5:95:51:71:D8:E1:0B",
+        "F1:5D:EE:DA:B6:2A:DE:31:63:56:07:43:BD:BA:5D:71:5E:9D:D0:85:FE:99:99:E3:F1:34:6B:01:DD:BA:AB:C2",
+        "2E:D5:97:4E:08:CA:14:AB:53:43:19:D7:EF:C1:90:0A:46:C6:67:AC:B4:EF:C8:46:1A:B9:20:E9:A5:29:EF:BC"
+      ]
+    }
+  }
+]

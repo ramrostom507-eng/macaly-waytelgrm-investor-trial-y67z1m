@@ -1,0 +1,10 @@
+{
+  "default": {
+    "title": "WAYTELGRM — واي تلغرم",
+    "description": "تواصل مع العالم بلغتك: رسائل تُترجم تلقائياً. Chat with the world in your own language."
+  },
+  "/": {
+    "title": "WAYTELGRM — واي تلغرم | Translated messaging",
+    "description": "محادثات فردية وجماعية تُترجم تلقائياً إلى لغتك. One-to-one and group chats, translated automatically into your language."
+  }
+}

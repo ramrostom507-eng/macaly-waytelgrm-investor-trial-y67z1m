@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "WAYTELGRM — واي تلغرم",
+  "short_name": "WAYTELGRM",
+  "description": "تواصل مع العالم بلغتك. Chat with the world in your own language.",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    { "src": "/favicon.svg?v=1.0.7", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "/favicon-96.png?v=1.0.7", "type": "image/png", "sizes": "96x96", "purpose": "any" },
+    { "src": "/logo192.png?v=1.0.7", "type": "image/png", "sizes": "192x192", "purpose": "any" },
+    { "src": "/logo512.png?v=1.0.7", "type": "image/png", "sizes": "512x512", "purpose": "any" },
+    { "src": "/icon-maskable-512.png?v=1.0.7", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ],
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#08B85A",
+  "background_color": "#F3F8F4"
+}
