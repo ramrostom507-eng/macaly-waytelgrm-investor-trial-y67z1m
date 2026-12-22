@@ -46,7 +46,7 @@ jobs:
           checks = {
               "package ID": manifest.get("packageId") == "com.waytelgrm.app" and 'applicationId "com.waytelgrm.app"' in gradle,
               "version name": manifest.get("appVersionName") == "1.0.10" and 'versionName "1.0.10"' in gradle,
-              "version code": manifest.get("appVersionCode") == 11 and re.search(r'versionCode\s+11\b', gradle) is not None,
+              "version code": manifest.get("appVersionCode") == 11 and re.search(r'versionCode\\s+11\\b', gradle) is not None,
               "manifest signing alias configured": bool(manifest.get("signingKey", {}).get("alias")),
               "release alias secret configured": bool(os.environ["KEY_ALIAS"]),
               "Gradle signing environment": all(x in gradle for x in ["ANDROID_STORE_PASSWORD", "ANDROID_KEY_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEYSTORE_PATH"]),
@@ -71,20 +71,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p app/keystore
-          # Remove whitespace only. Do not strip Base64 alphabet characters.
           printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > app/keystore/waytelgrm-upload.keystore
           test -s app/keystore/waytelgrm-upload.keystore || { echo "::error::Decoded keystore is empty"; exit 1; }
           echo "Decoded keystore size: $(wc -c < app/keystore/waytelgrm-upload.keystore) bytes"
           if ! keytool -list -keystore app/keystore/waytelgrm-upload.keystore -storepass "$STORE_PASSWORD" >/tmp/keystore-list.log 2>&1; then
             echo "::error::Keystore could not be opened. The file encoding or store password is incorrect."
-            sed -E 's/(password|storepass)[^ ]*/\1 [REDACTED]/Ig' /tmp/keystore-list.log
+            sed -E 's/(password|storepass)[^ ]*/\\1 [REDACTED]/Ig' /tmp/keystore-list.log
             exit 1
           fi
           if ! keytool -list -keystore app/keystore/waytelgrm-upload.keystore -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" >/tmp/alias-list.log 2>&1; then
             echo "::error::The configured key alias is not present in the keystore."
             exit 1
           fi
-          # Verify the alias contains a private key and that KEY_PASSWORD unlocks it.
           cat > /tmp/VerifySigningKey.java <<'JAVA'
           import java.io.File;
           import java.security.KeyStore;
@@ -126,7 +124,7 @@ jobs:
           bash ./gradlew --no-daemon clean assembleRelease bundleRelease
           test -s app/build/outputs/apk/release/app-release.apk
           test -s app/build/outputs/bundle/release/app-release.aab
-          apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
           jarsigner -verify -strict -certs app/build/outputs/bundle/release/app-release.aab
           echo "PASS: APK and AAB are present and signed."
 
