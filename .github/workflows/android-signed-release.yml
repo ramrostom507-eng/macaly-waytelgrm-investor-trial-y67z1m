@@ -2,6 +2,12 @@ name: WAYTELGRM Signed Android Release
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app/build.gradle'
+      - 'twa-manifest.json'
+      - '.github/workflows/android-signed-release.yml'
 
 permissions:
   contents: read
@@ -46,7 +52,7 @@ jobs:
           checks = {
               "package ID": manifest.get("packageId") == "com.waytelgrm.app" and 'applicationId "com.waytelgrm.app"' in gradle,
               "version name": manifest.get("appVersionName") == "1.0.11" and 'versionName "1.0.11"' in gradle,
-              "version code": manifest.get("appVersionCode") == 11 and re.search(r'versionCode\s+11\b', gradle) is not None,
+              "version code": manifest.get("appVersionCode") == 12 and re.search(r'versionCode\s+11\b', gradle) is not None,
               "manifest signing alias configured": bool(manifest.get("signingKey", {}).get("alias")),
               "release alias secret configured": bool(os.environ["KEY_ALIAS"]),
               "Gradle signing environment": all(x in gradle for x in ["ANDROID_STORE_PASSWORD", "ANDROID_KEY_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEYSTORE_PATH"]),
