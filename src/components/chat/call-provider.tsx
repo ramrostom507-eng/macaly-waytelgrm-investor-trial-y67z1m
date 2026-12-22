@@ -560,13 +560,31 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearTimeout(timer)
   }, [current?.callId, current?.status, connState])
 
-  // Opening the app dismisses any lingering "incoming call" notification.
+  // Only dismiss call notifications while the app is actually visible.
+  // The call query also updates in the background; closing here unconditionally
+  // hid the incoming-call notification before the person could see it.
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return
-    void navigator.serviceWorker.getRegistration().then(async (registration) => {
-      const shown = await registration?.getNotifications()
-      shown?.filter((n) => n.tag.startsWith('call-')).forEach((n) => n.close())
-    }).catch(() => undefined)
+    let cancelled = false
+    const dismissVisibleCallNotifications = async () => {
+      if (document.visibilityState !== 'visible') return
+      try {
+        const registration = await navigator.serviceWorker.getRegistration()
+        if (cancelled || document.visibilityState !== 'visible') return
+        const shown = await registration?.getNotifications()
+        if (cancelled || document.visibilityState !== 'visible') return
+        shown?.filter((notification) => notification.tag.startsWith('call-'))
+          .forEach((notification) => notification.close())
+      } catch {
+        // Notification access can be unavailable in restricted browser contexts.
+      }
+    }
+    void dismissVisibleCallNotifications()
+    document.addEventListener('visibilitychange', dismissVisibleCallNotifications)
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', dismissVisibleCallNotifications)
+    }
   }, [current?.callId, current?.status])
 
   const activeCallId = current?.status === 'active' ? current.callId : null
