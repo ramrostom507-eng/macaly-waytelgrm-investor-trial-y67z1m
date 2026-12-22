@@ -8,11 +8,17 @@ permissions:
 
 jobs:
   signed-release:
-    name: Build signed WAYTELGRM 1.0.10
+    name: Preflight and build signed WAYTELGRM 1.0.10
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
       - name: Verify signing secrets are configured
         env:
@@ -21,16 +27,83 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
           test -n "$KEYSTORE_B64" || { echo "::error::Missing ANDROID_KEYSTORE_BASE64"; exit 1; }
           test -n "$STORE_PASSWORD" || { echo "::error::Missing ANDROID_STORE_PASSWORD"; exit 1; }
           test -n "$KEY_ALIAS" || { echo "::error::Missing ANDROID_KEY_ALIAS"; exit 1; }
           test -n "$KEY_PASSWORD" || { echo "::error::Missing ANDROID_KEY_PASSWORD"; exit 1; }
+          echo "All four signing secrets are present."
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+      - name: Validate project release configuration
+        env:
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib, re, os, sys
+          manifest = json.loads(pathlib.Path("twa-manifest.json").read_text())
+          gradle = pathlib.Path("app/build.gradle").read_text()
+          checks = {
+              "package ID": manifest.get("packageId") == "com.waytelgrm.app" and 'applicationId "com.waytelgrm.app"' in gradle,
+              "version name": manifest.get("appVersionName") == "1.0.10" and 'versionName "1.0.10"' in gradle,
+              "version code": manifest.get("appVersionCode") == 11 and re.search(r'versionCode\s+11\b', gradle) is not None,
+              "manifest signing alias": manifest.get("signingKey", {}).get("alias") == os.environ["KEY_ALIAS"],
+              "Gradle signing environment": all(x in gradle for x in ["ANDROID_STORE_PASSWORD", "ANDROID_KEY_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEYSTORE_PATH"]),
+          }
+          for name, ok in checks.items():
+              print(("PASS: " if ok else "FAIL: ") + name)
+          if not all(checks.values()):
+              sys.exit("Release configuration preflight failed.")
+          PY
+          test -f gradlew
+          test -f gradle/wrapper/gradle-wrapper.jar
+          test -f gradle/wrapper/gradle-wrapper.properties
+          test -f app/src/main/AndroidManifest.xml
+          echo "Android project files are present."
+
+      - name: Restore and fully validate signing key (preflight)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p app/keystore
+          # Remove whitespace only. Do not strip Base64 alphabet characters.
+          printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > app/keystore/waytelgrm-upload.keystore
+          test -s app/keystore/waytelgrm-upload.keystore || { echo "::error::Decoded keystore is empty"; exit 1; }
+          echo "Decoded keystore size: $(wc -c < app/keystore/waytelgrm-upload.keystore) bytes"
+          if ! keytool -list -keystore app/keystore/waytelgrm-upload.keystore -storepass "$STORE_PASSWORD" >/tmp/keystore-list.log 2>&1; then
+            echo "::error::Keystore could not be opened. The file encoding or store password is incorrect."
+            sed -E 's/(password|storepass)[^ ]*/\1 [REDACTED]/Ig' /tmp/keystore-list.log
+            exit 1
+          fi
+          if ! keytool -list -keystore app/keystore/waytelgrm-upload.keystore -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" >/tmp/alias-list.log 2>&1; then
+            echo "::error::The configured key alias is not present in the keystore."
+            exit 1
+          fi
+          # Verify the alias contains a private key and that KEY_PASSWORD unlocks it.
+          cat > /tmp/VerifySigningKey.java <<'JAVA'
+          import java.io.File;
+          import java.security.Key;
+          import java.security.KeyStore;
+          public class VerifySigningKey {
+            public static void main(String[] a) throws Exception {
+              char[] store = System.getenv("STORE_PASSWORD").toCharArray();
+              char[] key = System.getenv("KEY_PASSWORD").toCharArray();
+              KeyStore ks = KeyStore.getInstance(new File(a[0]), store);
+              if (!ks.containsAlias(System.getenv("KEY_ALIAS"))) throw new Exception("Alias missing");
+              Key value = ks.getKey(System.getenv("KEY_ALIAS"), key);
+              if (value == null || !"PRIVATE".equals(value.getFormat()) && value.getEncoded() == null)
+                throw new Exception("Alias does not contain an accessible private key");
+              System.out.println("PASS: keystore, alias, and private-key password validated.");
+            }
+          }
+          JAVA
+          javac /tmp/VerifySigningKey.java
+          java -cp /tmp VerifySigningKey "$GITHUB_WORKSPACE/app/keystore/waytelgrm-upload.keystore"
+          echo "PASS: signing keystore path matches Gradle override."
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -41,26 +114,6 @@ jobs:
       - name: Install Android platform
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Restore WAYTELGRM upload key
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-        run: |
-          mkdir -p app/keystore
-          printf '%s' "$KEYSTORE_B64" | tr -d '\\r\\n ' | base64 --decode > app/keystore/waytelgrm-upload.keystore
-          test -s app/keystore/waytelgrm-upload.keystore || { echo "::error::Decoded keystore is empty"; exit 1; }
-          if ! keytool -list -keystore app/keystore/waytelgrm-upload.keystore -storepass "$STORE_PASSWORD" > /tmp/waytelgrm-keystore-check.log 2>&1; then
-            echo "::error::Keystore could not be opened. Check the keystore file and ANDROID_STORE_PASSWORD."
-            cat /tmp/waytelgrm-keystore-check.log
-            exit 1
-          fi
-          if ! keytool -list -keystore app/keystore/waytelgrm-upload.keystore -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" > /tmp/waytelgrm-alias-check.log 2>&1; then
-            echo "::error::Keystore opens, but ANDROID_KEY_ALIAS does not match an alias in this keystore."
-            cat /tmp/waytelgrm-alias-check.log
-            exit 1
-          fi
-
       - name: Build signed APK and AAB
         env:
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
@@ -68,8 +121,13 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEYSTORE_PATH: app/keystore/waytelgrm-upload.keystore
         run: |
+          set -euo pipefail
           bash ./gradlew --no-daemon clean assembleRelease bundleRelease
+          test -s app/build/outputs/apk/release/app-release.apk
+          test -s app/build/outputs/bundle/release/app-release.aab
           apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
+          jarsigner -verify -strict -certs app/build/outputs/bundle/release/app-release.aab
+          echo "PASS: APK and AAB are present and signed."
 
       - name: Upload signed release files
         uses: actions/upload-artifact@v4
