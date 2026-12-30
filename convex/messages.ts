@@ -146,14 +146,21 @@ export const list = query({
       readByCount: number
       recipientCount: number
     }> = []
+    // Read everything the loop needs in parallel; the loop keeps the message order.
+    const visible = page.filter(m => !m.hiddenFor?.includes(userId) && !(clearedBefore !== undefined && m._creationTime <= clearedBefore))
+    const reactionRows = new Map(await Promise.all(visible.map(async m => [m._id, m.deletedAt ? [] : await ctx.db.query("messageReactions").withIndex("by_message", q => q.eq("messageId", m._id)).collect()] as const)))
+    const translationRows = new Map(await Promise.all(visible.map(async m => [m._id, !m.deletedAt && m.text && m.senderId !== userId && viewerLang
+      ? await ctx.db.query("translations").withIndex("by_message_and_lang", q => q.eq("messageId", m._id).eq("field", "text").eq("lang", viewerLang)).unique()
+      : null] as const)))
+    const senders = new Map(await Promise.all([...new Set(visible.map(m => m.senderId))].map(async id => [id, await ctx.db.get(id)] as const)))
     for (const m of page) {
       if (m.hiddenFor?.includes(userId)) continue
       if (clearedBefore !== undefined && m._creationTime <= clearedBefore) continue
-      const reactions = m.deletedAt ? [] : await ctx.db.query("messageReactions").withIndex("by_message", q => q.eq("messageId", m._id)).collect()
+      const reactions = reactionRows.get(m._id) ?? []
       const reactionCounts = [...reactions.reduce((counts, reaction) => counts.set(reaction.emoji, (counts.get(reaction.emoji) ?? 0) + 1), new Map<string, number>())].map(([emoji, count]) => ({ emoji, count }))
       const myReaction = reactions.find(reaction => reaction.userId === userId)?.emoji ?? null
       if (!names.has(m.senderId)) {
-        const u = await ctx.db.get(m.senderId)
+        const u = senders.get(m.senderId)
         names.set(m.senderId, u?.name || u?.phone || "")
         avatars.set(m.senderId, u?.avatarUrl ?? "")
       }
@@ -187,15 +194,7 @@ export const list = query({
         continue
       }
       if (m.text && m.senderId !== userId && viewerLang) {
-        const row = await ctx.db
-          .query("translations")
-          .withIndex("by_message_and_lang", (q) =>
-            q
-              .eq("messageId", m._id)
-              .eq("field", "text")
-              .eq("lang", viewerLang),
-          )
-          .unique()
+        const row = translationRows.get(m._id)
         if (row) translation = { status: row.status, text: row.text ?? "" }
       }
       let replyTo: { senderName: string; text: string; kind: "text" | "image" | "file" } | null = null

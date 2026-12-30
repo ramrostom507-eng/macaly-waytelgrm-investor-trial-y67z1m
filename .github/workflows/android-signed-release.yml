@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   signed-release:
-    name: Preflight and build signed WAYTELGRM 1.0.11
+    name: Preflight and build signed WAYTELGRM 1.0.12
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -51,8 +51,8 @@ jobs:
           gradle = pathlib.Path("app/build.gradle").read_text()
           checks = {
               "package ID": manifest.get("packageId") == "com.waytelgrm.app" and 'applicationId "com.waytelgrm.app"' in gradle,
-              "version name": manifest.get("appVersionName") == "1.0.11" and 'versionName "1.0.11"' in gradle,
-              "version code": manifest.get("appVersionCode") == 12 and re.search(r'versionCode\s+12\b', gradle) is not None,
+              "version name": manifest.get("appVersionName") == "1.0.12" and 'versionName "1.0.12"' in gradle,
+              "version code": manifest.get("appVersionCode") == 13 and re.search(r'versionCode\s+13\b', gradle) is not None,
               "manifest signing alias configured": bool(manifest.get("signingKey", {}).get("alias")),
               "release alias secret configured": bool(os.environ["KEY_ALIAS"]),
               "Gradle signing environment": all(x in gradle for x in ["ANDROID_STORE_PASSWORD", "ANDROID_KEY_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEYSTORE_PATH"]),
@@ -137,7 +137,7 @@ jobs:
       - name: Upload signed release files
         uses: actions/upload-artifact@v4
         with:
-          name: waytelgrm-1.0.11-signed-release
+          name: waytelgrm-1.0.12-signed-release
           path: |
             app/build/outputs/apk/release/*.apk
             app/build/outputs/bundle/release/*.aab
