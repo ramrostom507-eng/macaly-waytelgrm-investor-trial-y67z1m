@@ -4,17 +4,19 @@ on:
   push:
     branches:
       - auth-security-0.0.100
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
   update-auth:
-    if: ${{ !contains(github.event.head_commit.message, 'chore(security): update Convex Auth') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: auth-security-0.0.100
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -34,4 +36,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json
           git diff --cached --quiet || git commit -m "chore(security): update Convex Auth"
-          git push
+          git push origin HEAD:auth-security-0.0.100
