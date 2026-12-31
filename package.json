@@ -13,7 +13,7 @@
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@breezystack/lamejs": "1.2.7",
-    "@convex-dev/auth": "^0.0.98",
+    "@convex-dev/auth": "0.0.100",
     "@hookform/resolvers": "^5.9.2",
     "@macaly/bridge": "^0.1.7",
     "@tailwindcss/vite": "^4.3.5",
