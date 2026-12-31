@@ -24,8 +24,10 @@ jobs:
           cache: npm
       - name: Install current lockfile
         run: npm ci
-      - name: Update Convex Auth only
+      - name: Update secure Convex Auth
         run: npm install @convex-dev/auth@0.0.100 --save-exact --ignore-scripts
+      - name: Apply non-breaking security fixes
+        run: npm audit fix --ignore-scripts
       - name: Run tests
         run: npm test
       - name: Build web app
@@ -39,5 +41,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json
-          git diff --cached --quiet || git commit -m "chore(security): update Convex Auth"
+          git diff --cached --quiet || git commit -m "chore(security): update dependency patches"
           git push origin HEAD:auth-security-0.0.100
