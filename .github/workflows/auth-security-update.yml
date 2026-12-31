@@ -26,8 +26,11 @@ jobs:
         run: npm ci
       - name: Update secure Convex Auth
         run: npm install @convex-dev/auth@0.0.100 --save-exact --ignore-scripts
-      - name: Apply non-breaking security fixes
-        run: npm audit fix --ignore-scripts
+      - name: Apply safe dependency fixes
+        run: |
+          npm audit fix --ignore-scripts || true
+          npm pkg set 'overrides.ws=^8.23.4' 'overrides.postcss-selector-parser=^6.1.6'
+          npm install --ignore-scripts
       - name: Run tests
         run: npm test
       - name: Build web app
