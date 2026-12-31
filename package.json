@@ -13,7 +13,7 @@
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@breezystack/lamejs": "1.2.7",
-    "@convex-dev/auth": "^0.0.98",
+    "@convex-dev/auth": "0.0.100",
     "@hookform/resolvers": "^5.9.2",
     "@macaly/bridge": "^0.1.7",
     "@tailwindcss/vite": "^4.3.5",
@@ -68,5 +68,9 @@
     "typescript": "~7.0.2",
     "vite": "^8.3.8",
     "vitest": "^5.1.1"
+  },
+  "overrides": {
+    "ws": "^8.23.4",
+    "postcss-selector-parser": "^6.1.6"
   }
 }
