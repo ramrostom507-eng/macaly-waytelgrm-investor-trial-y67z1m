@@ -777,7 +777,8 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
             )}
             <button type="button" aria-pressed={liveTranslateEnabled} onClick={() => setLiveTranslateEnabled(value => !value)} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-2 text-[10px] font-semibold ${liveTranslateEnabled ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
               <Languages className="size-5" />
-              {liveTranslateEnabled ? (lang === 'ar' ? 'الترجمة مفعّلة' : 'Translate on') : (lang === 'ar' ? 'ترجمة المكالمة' : 'Translate call')}
+              <span>{liveTranslateEnabled ? (lang === 'ar' ? 'الترجمة مفعّلة' : 'Translate on') : (lang === 'ar' ? 'ترجمة المكالمة' : 'Translate call')}</span>
+              <span className="text-[9px] font-normal opacity-80">{lang === 'ar' ? 'فعّلها على الهاتفين' : 'Enable on both phones'}</span>
             </button>
             <button type="button" aria-pressed={speakTranslations} onClick={() => setSpeakTranslations(value => !value)} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-2 text-[10px] font-semibold ${speakTranslations ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
               <Volume2 className="size-5" />
