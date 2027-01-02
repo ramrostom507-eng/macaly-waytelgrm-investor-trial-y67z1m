@@ -587,6 +587,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       return
     }
     let disposed = false
+    let restartAllowed = true
     let restartTimer: number | undefined
     const recognition = new SpeechCtor()
     recognition.lang = (me?.language || 'en').split('-')[0]
@@ -603,12 +604,19 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       }
     }
     recognition.onerror = event => {
-      if (!disposed && event.error !== 'no-speech' && event.error !== 'aborted') {
-        setNotice(lang === 'ar' ? 'تعذرت ترجمة جزء من المكالمة. تحقق من الاتصال.' : 'A call segment could not be translated. Check the connection.')
+      if (disposed || event.error === 'no-speech' || event.error === 'aborted') return
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed' || event.error === 'audio-capture') {
+        restartAllowed = false
+        setLiveTranslateEnabled(false)
+        setNotice(lang === 'ar'
+          ? 'يلزم السماح للميكروفون واستخدام التعرّف الصوتي لترجمة المكالمة.'
+          : 'Allow microphone access and speech recognition to translate the call.')
+        return
       }
+      setNotice(lang === 'ar' ? 'تعذرت ترجمة جزء من المكالمة. تحقق من الاتصال.' : 'A call segment could not be translated. Check the connection.')
     }
     recognition.onend = () => {
-      if (!disposed) restartTimer = window.setTimeout(() => {
+      if (!disposed && restartAllowed) restartTimer = window.setTimeout(() => {
         try { recognition.start() } catch { /* a start already in progress */ }
       }, 400)
     }
