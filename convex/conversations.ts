@@ -45,11 +45,13 @@ export const list = query({
       /** Until when this chat is muted for the caller (null = not muted). Lets the app skip in-app sounds. */
       mutedUntil: number | null
     }> = []
-    for (const m of memberships) {
+    const row = (item: (typeof items)[number]) => item
+    // Chats are read in parallel; Promise.all keeps the membership order.
+    const rows = await Promise.all(memberships.map(async (m) => {
       // "Delete chat": hidden until a newer message arrives.
-      if (m.hiddenAt !== undefined && m.lastMessageAt <= m.hiddenAt) continue
+      if (m.hiddenAt !== undefined && m.lastMessageAt <= m.hiddenAt) return null
       const convo = await ctx.db.get(m.conversationId)
-      if (!convo) continue
+      if (!convo) return null
       let title = convo.title ?? ""
       let subtitle = ""
       let avatarUrl = ""
@@ -68,7 +70,7 @@ export const list = query({
       } else {
         avatarUrl = convo.avatarUrl ?? ""
       }
-      items.push({
+      return row({
         conversationId: convo._id,
         type: convo.type,
         title,
@@ -81,7 +83,8 @@ export const list = query({
         unreadCount: m.unreadCount,
         mutedUntil: m.mutedUntil ?? null,
       })
-    }
+    }))
+    for (const item of rows) if (item) items.push(item)
     return items
   },
 })

@@ -97,13 +97,17 @@ function Shell({ activeId }: { activeId?: string }) {
   const heartbeat = useMutation(api.users.heartbeat)
   useEffect(() => {
     let active = true
+    let lastPing = 0
     const ping = () => {
       if (!active || document.visibilityState !== 'visible') return
+      // focus, pageshow and visibilitychange often fire together
+      if (Date.now() - lastPing < 5_000) return
+      lastPing = Date.now()
       void heartbeat().catch(() => undefined)
     }
     // Authenticated already gates this component; do not wait for the profile query.
     ping()
-    const timer = window.setInterval(ping, 20_000)
+    const timer = window.setInterval(ping, 40_000)
     document.addEventListener('visibilitychange', ping)
     window.addEventListener('focus', ping)
     window.addEventListener('pageshow', ping)

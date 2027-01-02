@@ -1,13 +1,5 @@
 import { useAction, useMutation, useQuery } from 'convex/react'
-import {
-  DisconnectReason,
-  MediaDeviceFailure,
-  Room,
-  RoomEvent,
-  Track,
-  type LocalVideoTrack,
-  type RemoteVideoTrack,
-} from 'livekit-client'
+import type { LocalVideoTrack, RemoteVideoTrack, Room } from 'livekit-client'
 import { Languages, Mic, MicOff, Phone, PhoneOff, Video, VideoOff, Volume2 } from 'lucide-react'
 import {
   createContext,
@@ -23,6 +15,9 @@ import type { Id } from '../../../convex/_generated/dataModel'
 import { useI18n } from '@/lib/i18n'
 import { Avatar } from './ui-bits'
 import { getCallRingtoneSettings, playCallRingtone } from '@/lib/call-ringtones'
+
+// Loaded on the first call. Set in joinRoom before any room exists.
+let lk: typeof import('livekit-client')
 
 type Mode = 'audio' | 'video'
 type ConnState = 'new' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected' | 'failed' | 'duplicate'
@@ -126,7 +121,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const syncRemote = useCallback((room: Room) => {
     if (roomRef.current !== room) return
     setRemotePeople(Array.from(room.remoteParticipants.values()).map((participant) => {
-      const publication = participant.getTrackPublication(Track.Source.Camera)
+      const publication = participant.getTrackPublication(lk.Track.Source.Camera)
       const video = publication && publication.isSubscribed && !publication.isMuted
         ? publication.videoTrack ?? null
         : null
@@ -136,7 +131,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
   const syncLocal = useCallback((room: Room) => {
     if (roomRef.current !== room) return
-    const publication = room.localParticipant.getTrackPublication(Track.Source.Camera)
+    const publication = room.localParticipant.getTrackPublication(lk.Track.Source.Camera)
     setLocalVideo(publication && !publication.isMuted ? publication.videoTrack ?? null : null)
   }, [])
 
@@ -181,7 +176,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
           return true
         } catch (error) {
           console.warn('LiveKit publish failed', error)
-          if (MediaDeviceFailure.getFailure(error)) {
+          if (lk.MediaDeviceFailure.getFailure(error)) {
             setNotice(tRef.current('callMicDenied'))
             return false // permission denied / no device: retrying will not help
           }
@@ -204,47 +199,47 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   }, [syncLocal])
 
   const buildRoom = useCallback((callId: Id<'calls'>) => {
-    const room = new Room({
+    const room = new lk.Room({
       adaptiveStream: true,
       dynacast: true,
       audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     })
     const sync = () => { syncRemote(room); syncLocal(room) }
     room
-      .on(RoomEvent.ParticipantConnected, sync)
-      .on(RoomEvent.ParticipantDisconnected, sync)
-      .on(RoomEvent.ParticipantNameChanged, sync)
-      .on(RoomEvent.TrackPublished, sync)
-      .on(RoomEvent.TrackUnpublished, sync)
-      .on(RoomEvent.TrackMuted, sync)
-      .on(RoomEvent.TrackUnmuted, sync)
-      .on(RoomEvent.LocalTrackPublished, sync)
-      .on(RoomEvent.LocalTrackUnpublished, sync)
-      .on(RoomEvent.TrackSubscribed, (track) => {
+      .on(lk.RoomEvent.ParticipantConnected, sync)
+      .on(lk.RoomEvent.ParticipantDisconnected, sync)
+      .on(lk.RoomEvent.ParticipantNameChanged, sync)
+      .on(lk.RoomEvent.TrackPublished, sync)
+      .on(lk.RoomEvent.TrackUnpublished, sync)
+      .on(lk.RoomEvent.TrackMuted, sync)
+      .on(lk.RoomEvent.TrackUnmuted, sync)
+      .on(lk.RoomEvent.LocalTrackPublished, sync)
+      .on(lk.RoomEvent.LocalTrackUnpublished, sync)
+      .on(lk.RoomEvent.TrackSubscribed, (track) => {
         // Remote audio is attached to real media elements in every call mode,
         // so people are heard in video calls too (and adaptive streaming works).
-        if (track.kind === Track.Kind.Audio) audioHostRef.current?.appendChild(track.attach())
+        if (track.kind === lk.Track.Kind.Audio) audioHostRef.current?.appendChild(track.attach())
         sync()
       })
-      .on(RoomEvent.TrackUnsubscribed, (track) => {
-        if (track.kind === Track.Kind.Audio) track.detach().forEach((element) => element.remove())
+      .on(lk.RoomEvent.TrackUnsubscribed, (track) => {
+        if (track.kind === lk.Track.Kind.Audio) track.detach().forEach((element) => element.remove())
         sync()
       })
-      .on(RoomEvent.AudioPlaybackStatusChanged, () => setSoundBlocked(!room.canPlaybackAudio))
-      .on(RoomEvent.Reconnecting, () => { if (roomRef.current === room) updateConn('reconnecting') })
-      .on(RoomEvent.Reconnected, () => {
+      .on(lk.RoomEvent.AudioPlaybackStatusChanged, () => setSoundBlocked(!room.canPlaybackAudio))
+      .on(lk.RoomEvent.Reconnecting, () => { if (roomRef.current === room) updateConn('reconnecting') })
+      .on(lk.RoomEvent.Reconnected, () => {
         if (roomRef.current !== room) return
         updateConn('connected')
         sync()
       })
-      .on(RoomEvent.Disconnected, (reason) => {
+      .on(lk.RoomEvent.Disconnected, (reason) => {
         if (roomRef.current !== room) return // we closed it ourselves
         roomRef.current = null
         joiningCallRef.current = null
         audioHostRef.current?.replaceChildren()
         setRemotePeople([])
         setLocalVideo(null)
-        if (reason === DisconnectReason.DUPLICATE_IDENTITY) {
+        if (reason === lk.DisconnectReason.DUPLICATE_IDENTITY) {
           // The same account joined from another tab/device. Do not fight it by
           // reconnecting automatically: let the person choose (retry button).
           updateConn('duplicate')
@@ -254,9 +249,9 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         const active = activeCallRef.current
         if (
           !active || active.callId !== callId ||
-          reason === DisconnectReason.CLIENT_INITIATED ||
-          reason === DisconnectReason.PARTICIPANT_REMOVED ||
-          reason === DisconnectReason.ROOM_DELETED
+          reason === lk.DisconnectReason.CLIENT_INITIATED ||
+          reason === lk.DisconnectReason.PARTICIPANT_REMOVED ||
+          reason === lk.DisconnectReason.ROOM_DELETED
         ) {
           updateConn('disconnected')
           return
@@ -277,7 +272,8 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       if (joiningCallRef.current !== callId) return
       let room: Room | null = null
       try {
-        const credentials = await getLiveKitToken({ callId })
+        const [credentials, livekit] = await Promise.all([getLiveKitToken({ callId }), import('livekit-client')])
+        lk = livekit
         if (joiningCallRef.current !== callId) return
         room = buildRoom(callId)
         roomRef.current = room
@@ -591,6 +587,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       return
     }
     let disposed = false
+    let restartAllowed = true
     let restartTimer: number | undefined
     const recognition = new SpeechCtor()
     recognition.lang = (me?.language || 'en').split('-')[0]
@@ -607,12 +604,19 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       }
     }
     recognition.onerror = event => {
-      if (!disposed && event.error !== 'no-speech' && event.error !== 'aborted') {
-        setNotice(lang === 'ar' ? 'تعذرت ترجمة جزء من المكالمة. تحقق من الاتصال.' : 'A call segment could not be translated. Check the connection.')
+      if (disposed || event.error === 'no-speech' || event.error === 'aborted') return
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed' || event.error === 'audio-capture') {
+        restartAllowed = false
+        setLiveTranslateEnabled(false)
+        setNotice(lang === 'ar'
+          ? 'يلزم السماح للميكروفون واستخدام التعرّف الصوتي لترجمة المكالمة.'
+          : 'Allow microphone access and speech recognition to translate the call.')
+        return
       }
+      setNotice(lang === 'ar' ? 'تعذرت ترجمة جزء من المكالمة. تحقق من الاتصال.' : 'A call segment could not be translated. Check the connection.')
     }
     recognition.onend = () => {
-      if (!disposed) restartTimer = window.setTimeout(() => {
+      if (!disposed && restartAllowed) restartTimer = window.setTimeout(() => {
         try { recognition.start() } catch { /* a start already in progress */ }
       }, 400)
     }
@@ -773,7 +777,8 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
             )}
             <button type="button" aria-pressed={liveTranslateEnabled} onClick={() => setLiveTranslateEnabled(value => !value)} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-2 text-[10px] font-semibold ${liveTranslateEnabled ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
               <Languages className="size-5" />
-              {liveTranslateEnabled ? (lang === 'ar' ? 'الترجمة مفعّلة' : 'Translate on') : (lang === 'ar' ? 'ترجمة المكالمة' : 'Translate call')}
+              <span>{liveTranslateEnabled ? (lang === 'ar' ? 'الترجمة مفعّلة' : 'Translate on') : (lang === 'ar' ? 'ترجمة المكالمة' : 'Translate call')}</span>
+              <span className="text-[9px] font-normal opacity-80">{lang === 'ar' ? 'فعّلها على الهاتفين' : 'Enable on both phones'}</span>
             </button>
             <button type="button" aria-pressed={speakTranslations} onClick={() => setSpeakTranslations(value => !value)} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-2 text-[10px] font-semibold ${speakTranslations ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
               <Volume2 className="size-5" />
